@@ -1,0 +1,27 @@
+# Web framework
+Flask
+Werkzeug
+Flask-Babel
+
+# Document conversion
+pdf2docx
+docx2pdf
+python-docx
+pypdf2
+
+# Data conversion
+pandas
+openpyxl
+xlrd
+
+# Image conversion
+Pillow
+img2pdf
+pdf2image
+pillow-heif
+
+# Additional utilities
+python-magic
+Flask-CORS
+pyyaml
+xmltodict

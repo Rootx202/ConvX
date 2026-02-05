@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="{{ get_locale() }}" dir="{{ 'rtl' if get_locale() == 'ar' else 'ltr' }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConvX - {{ _('Document Converter Suite') }}</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .drop-zone {
+            transition: all 0.3s ease;
+            border: 3px dashed rgba(255, 255, 255, 0.3);
+        }
+
+        .drop-zone.dragover {
+            border-color: #fff;
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.02);
+        }
+
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+
+        .pulse-animation {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: .5;
+            }
+        }
+
+        .file-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            opacity: 0;
+            transition: all 0.5s ease;
+            z-index: 1000;
+            min-width: 300px;
+        }
+
+        .notification.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        .format-badge {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(5px);
+            transition: all 0.3s ease;
+        }
+
+        .format-badge:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Language Switcher -->
+    <div
+        class="fixed top-4 {{ 'left-4' if get_locale() == 'ar' else 'right-4' }} z-50 bg-white bg-opacity-20 backdrop-blur-sm rounded-full px-4 py-2">
+        <a href="{{ url_for('set_language', language='ar') }}"
+            class="text-white hover:text-blue-200 transition-colors {{ 'font-bold' if get_locale() == 'ar' }}">العربية</a>
+        <span class="text-white mx-2">|</span>
+        <a href="{{ url_for('set_language', language='en') }}"
+            class="text-white hover:text-blue-200 transition-colors {{ 'font-bold' if get_locale() == 'en' }}">English</a>
+    </div>
+    <!-- Notification -->
+    <div id="notification" class="notification"></div>
+
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-5xl font-bold text-white mb-4 drop-shadow-lg">
+                <i class="fas fa-file-export"></i>
+                ConvX
+            </h1>
+            <p class="text-xl text-white opacity-90">
+                {{ _('Convert your files between all formats easily and quickly') }}
+            </p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="glass rounded-3xl p-8 max-w-4xl mx-auto shadow-2xl">
+            <!-- Upload Zone -->
+            <div id="dropZone" class="drop-zone rounded-2xl p-12 text-center cursor-pointer mb-6">
+                <div id="uploadContent">
+                    <i class="fas fa-cloud-upload-alt file-icon"></i>
+                    <h3 class="text-2xl font-bold text-white mb-2">{{ _('Drag and drop your file here') }}</h3>
+                    <p class="text-white opacity-80 mb-4">{{ _('Or click to choose from your device') }}</p>
+                    <input type="file" id="fileInput" class="hidden"
+                        accept=".pdf,.docx,.doc,.txt,.xlsx,.xls,.csv,.json,.png,.jpg,.jpeg,.webp,.heic,.bmp,.gif,.tiff">
+                    <button type="button" onclick="document.getElementById('fileInput').click()"
+                        class="btn-primary text-white px-8 py-3 rounded-full font-semibold shadow-lg">
+                        <i class="fas fa-folder-open ml-2"></i>
+                        {{ _('Choose File') }}
+                    </button>
+                </div>
+
+                <!-- File Info (Hidden initially) -->
+                <div id="fileInfo" class="hidden">
+                    <i id="fileIcon" class="file-icon"></i>
+                    <h4 id="fileName" class="text-xl font-bold text-white mb-2"></h4>
+                    <p id="fileSize" class="text-white opacity-80 mb-4"></p>
+                </div>
+            </div>
+
+            <!-- Conversion Options -->
+            <div id="conversionOptions" class="hidden mb-6">
+                <h3 class="text-xl font-bold text-white mb-4">
+                    <i class="fas fa-exchange-alt ml-2"></i>
+                    {{ _('Choose conversion format') }}
+                </h3>
+                <div id="formatsList" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <!-- Dynamic format buttons -->
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div id="progressContainer" class="hidden mb-6">
+                <div class="flex justify-between text-white mb-2">
+                    <span id="progressText">{{ _('Converting...') }}</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="w-full bg-white bg-opacity-20 rounded-full h-4 overflow-hidden">
+                    <div id="progressBar"
+                        class="progress-bar h-full bg-gradient-to-r from-green-400 to-blue-500 rounded-full"
+                        style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Download Button -->
+            <div id="downloadContainer" class="hidden text-center">
+                <button id="downloadBtn"
+                    class="btn-primary text-white px-10 py-4 rounded-full font-bold text-lg shadow-xl">
+                    <i class="fas fa-download ml-2"></i>
+                    {{ _('Download Converted File') }}
+                </button>
+                <button onclick="resetApp()" class="mt-4 text-white opacity-80 hover:opacity-100 underline">
+                    <i class="fas fa-redo ml-1"></i>
+                    {{ _('Convert Another File') }}
+                </button>
+            </div>
+
+            <!-- Supported Formats -->
+            <div class="mt-8 pt-8 border-t border-white border-opacity-20">
+                <h4 class="text-lg font-bold text-white mb-4 text-center">{{ _('Supported Formats') }}</h4>
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                        <i class="fas fa-file-alt text-3xl text-white mb-2"></i>
+                        <p class="text-white text-sm font-semibold">{{ _('Documents') }}</p>
+                        <p class="text-white text-xs opacity-70">PDF, Word, Text</p>
+                    </div>
+                    <div>
+                        <i class="fas fa-table text-3xl text-white mb-2"></i>
+                        <p class="text-white text-sm font-semibold">{{ _('Data') }}</p>
+                        <p class="text-white text-xs opacity-70">Excel, CSV, JSON</p>
+                    </div>
+                    <div>
+                        <i class="fas fa-image text-3xl text-white mb-2"></i>
+                        <p class="text-white text-sm font-semibold">{{ _('Images') }}</p>
+                        <p class="text-white text-xs opacity-70">PNG, JPG, WebP, PDF</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center mt-8">
+            <p class="text-white opacity-70">
+                <i class="fas fa-code mr-2"></i>
+                <span class="font-bold">ConvX</span> - {{ _('Developed by') }} <span class="text-blue-400 font-bold">RootX</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- Inject Translations for JS -->
+    <script>
+        window.i18n = {
+            'text': "{{ _('Text') }}",
+            'images': "{{ _('Images') }}",
+            'no_conversions': "{{ _('No conversions available for this file') }}",
+            'error_server': "{{ _('Server connection error') }}",
+            'converting': "{{ _('Converting...') }}",
+            'conversion_complete': "{{ _('Conversion Complete!') }}",
+            'conversion_success': "{{ _('Conversion successful!') }}",
+            'conversion_failed': "{{ _('Conversion failed') }}",
+            'word': "{{ _('Word') }}",
+            'excel': "{{ _('Excel') }}"
+        };
+    </script>
+
+    <script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+</body>
+
+</html>
